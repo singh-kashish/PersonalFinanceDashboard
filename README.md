@@ -140,13 +140,16 @@ cp .env.example .env   # set VITE_API_URL
 npm run dev             # http://localhost:5173
 ```
 
-| Script              | Purpose                              |
-| ------------------- | ------------------------------------ |
-| `npm run dev`       | Vite dev server                      |
-| `npm run typecheck` | Type-check TypeScript (`tsc -b --noEmit`)|
-| `npm run build`     | Type-check + production build        |
-| `npm run lint`      | ESLint                               |
-| `npm run preview`   | Preview the production build locally |
+| Script                 | Purpose                              |
+| ---------------------- | ------------------------------------ |
+| `npm run dev`          | Vite dev server                      |
+| `npm run typecheck`    | Type-check TypeScript (`tsc -b --noEmit`)|
+| `npm run build`        | Type-check + production build        |
+| `npm run lint`         | ESLint                               |
+| `npm run preview`      | Preview the production build locally |
+| `npm run test`         | Run Vitest unit/component tests      |
+| `npm run test:watch`   | Vitest in watch mode                 |
+| `npm run test:coverage`| Vitest with coverage report          |
 
 ## API surface
 
