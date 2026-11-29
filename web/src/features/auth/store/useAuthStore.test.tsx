@@ -1,0 +1,173 @@
+import { act, renderHook } from '@testing-library/react';
+import { useAuthStore } from './useAuthStore';
+import { getAccessToken, setAccessToken, clearAccess } from '../AuthHelpers';
+import { fetchMe, refreshAccessToken } from '../api/auth.api';
+import { isNetworkError } from '@/utils/networkStatus';
+import { AxiosError } from 'axios';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+
+// Mock dependencies
+vi.mock('../AuthHelpers', () => ({
+  getAccessToken: vi.fn(),
+  setAccessToken: vi.fn(),
+  clearAccess: vi.fn(),
+}));
+
+vi.mock('../api/auth.api', () => ({
+  fetchMe: vi.fn(),
+  refreshAccessToken: vi.fn(),
+}));
+
+vi.mock('@/utils/networkStatus', () => ({
+  isNetworkError: vi.fn(),
+  reportIfServerUnreachable: vi.fn(),
+  clearServerUnreachable: vi.fn(),
+}));
+
+const mockSuccessResponse = (data: any) => ({ success: true, data });
+
+const createAxiosError = (status: number): AxiosError => {
+  const error = new AxiosError('Request failed', String(status));
+  error.response = { status, data: {}, headers: {}, config: {} } as any;
+  return error;
+};
+
+describe('useAuthStore bootstrapAuthFlow', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuthStore.setState({
+      user: null,
+      accessToken: null,
+      isAuthenticated: false,
+      isBootstrapping: true,
+    });
+  });
+
+  afterEach(() => {
+    useAuthStore.setState({
+      user: null,
+      accessToken: null,
+      isAuthenticated: false,
+      isBootstrapping: true,
+    });
+  });
+
+  it('sets logged out state when no token exists', async () => {
+    (getAccessToken as ReturnType<typeof vi.fn>).mockReturnValue(null);
+
+    const { result } = renderHook(() => useAuthStore());
+    
+    await act(async () => {
+      await result.current.bootstrapAuthFlow();
+    });
+
+    expect(result.current.isAuthenticated).toBe(false);
+    expect(result.current.isBootstrapping).toBe(false);
+    expect(result.current.user).toBeNull();
+    expect(result.current.accessToken).toBeNull();
+  });
+
+  it('hydrates user when token is valid', async () => {
+    const mockUser = { id: 1, email: 'test@test.com', name: 'Test User' };
+    const mockToken = 'valid-token';
+
+    // Set the token in the Zustand store (not just mock getAccessToken)
+    useAuthStore.setState({ accessToken: mockToken, isAuthenticated: true });
+    
+    (fetchMe as ReturnType<typeof vi.fn>).mockResolvedValue(mockSuccessResponse(mockUser));
+
+    const { result } = renderHook(() => useAuthStore());
+
+    await act(async () => {
+      await result.current.bootstrapAuthFlow();
+    });
+
+    expect(result.current.isAuthenticated).toBe(true);
+    expect(result.current.user).toEqual(mockUser);
+    expect(result.current.accessToken).toBe(mockToken);
+    expect(result.current.isBootstrapping).toBe(false);
+    expect(fetchMe).toHaveBeenCalledWith(mockToken);
+  });
+
+  it('tries refresh when access token is rejected (401) and succeeds', async () => {
+    const mockToken = 'expired-token';
+    const newToken = 'new-refreshed-token';
+    const mockUser = { id: 1, email: 'test@test.com', name: 'Test User' };
+
+    useAuthStore.setState({ accessToken: mockToken, isAuthenticated: true });
+    
+    (fetchMe as ReturnType<typeof vi.fn>)
+      .mockRejectedValueOnce(createAxiosError(401))
+      .mockResolvedValueOnce(mockSuccessResponse(mockUser));
+    (refreshAccessToken as ReturnType<typeof vi.fn>).mockResolvedValue(
+      mockSuccessResponse({ accessToken: newToken })
+    );
+    (isNetworkError as ReturnType<typeof vi.fn>).mockReturnValue(false);
+
+    const { result } = renderHook(() => useAuthStore());
+
+    await act(async () => {
+      await result.current.bootstrapAuthFlow();
+    });
+
+    expect(result.current.isAuthenticated).toBe(true);
+    expect(result.current.user).toEqual(mockUser);
+    expect(setAccessToken).toHaveBeenCalledWith(newToken);
+  });
+
+  it('logs out when refresh token is rejected (401)', async () => {
+    const mockToken = 'expired-token';
+
+    useAuthStore.setState({ accessToken: mockToken, isAuthenticated: true });
+    
+    (fetchMe as ReturnType<typeof vi.fn>).mockRejectedValue(createAxiosError(401));
+    (refreshAccessToken as ReturnType<typeof vi.fn>).mockRejectedValue(createAxiosError(401));
+    (isNetworkError as ReturnType<typeof vi.fn>).mockReturnValue(false);
+
+    const { result } = renderHook(() => useAuthStore());
+
+    await act(async () => {
+      await result.current.bootstrapAuthFlow();
+    });
+
+    expect(result.current.isAuthenticated).toBe(false);
+    expect(clearAccess).toHaveBeenCalled();
+  });
+
+  it('does not log out on network error during refresh', async () => {
+    const mockToken = 'some-token';
+
+    useAuthStore.setState({ accessToken: mockToken, isAuthenticated: true });
+    
+    (fetchMe as ReturnType<typeof vi.fn>).mockRejectedValue(createAxiosError(401));
+    (refreshAccessToken as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Network error'));
+    (isNetworkError as ReturnType<typeof vi.fn>).mockReturnValue(true);
+
+    const { result } = renderHook(() => useAuthStore());
+
+    await act(async () => {
+      await result.current.bootstrapAuthFlow();
+    });
+
+    expect(result.current.isBootstrapping).toBe(false);
+    expect(clearAccess).not.toHaveBeenCalled();
+  });
+
+  it('does not log out on 500 from server', async () => {
+    const mockToken = 'some-token';
+
+    useAuthStore.setState({ accessToken: mockToken, isAuthenticated: true });
+    
+    (fetchMe as ReturnType<typeof vi.fn>).mockRejectedValue(createAxiosError(500));
+    (isNetworkError as ReturnType<typeof vi.fn>).mockReturnValue(false);
+
+    const { result } = renderHook(() => useAuthStore());
+
+    await act(async () => {
+      await result.current.bootstrapAuthFlow();
+    });
+
+    expect(result.current.isBootstrapping).toBe(false);
+    expect(clearAccess).not.toHaveBeenCalled();
+  });
+});
