@@ -25,22 +25,37 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = getAccessToken();
   if (token) {
     config.headers = config.headers ?? {};
-    (config.headers as any).Authorization = `Bearer ${token}`;
+    config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
 
+interface AxiosErrorLike extends Error {
+  response?: {
+    status: number;
+  };
+  config?: RetriableRequestConfig;
+}
+
+const isAxiosErrorLike = (err: unknown): err is AxiosErrorLike => {
+  return err instanceof AxiosError;
+};
+
+const getErrorStatus = (err: unknown): number | undefined => {
+  if (isAxiosErrorLike(err)) {
+    return err.response?.status;
+  }
+  return undefined;
+};
+
 apiClient.interceptors.response.use(
   (response) => {
-    // A successful response is proof the server is reachable again.
     clearServerUnreachable();
     return response;
   },
   async (error: AxiosError) => {
     const originalRequest: RetriableRequestConfig = error.config as RetriableRequestConfig;
 
-    // No response at all: surface it, don't touch auth state, bail immediately.
-    // (This deliberately does NOT enter the 401/refresh path below.)
     if (isNetworkError(error)) {
       reportIfServerUnreachable(error);
       return Promise.reject(error);
@@ -63,7 +78,7 @@ apiClient.interceptors.response.use(
           }
           originalRequest._retry = true;
           originalRequest.headers = originalRequest.headers ?? {};
-          (originalRequest.headers as any).Authorization = `Bearer ${newToken}`;
+          originalRequest.headers.Authorization = `Bearer ${newToken}`;
           resolve(apiClient(originalRequest));
         });
       });
@@ -79,23 +94,20 @@ apiClient.interceptors.response.use(
       refreshQueue.process(newAccessToken);
 
       originalRequest.headers = originalRequest.headers ?? {};
-      (originalRequest.headers as any).Authorization = `Bearer ${newAccessToken}`;
+      originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
 
       return apiClient(originalRequest);
-    } catch (refreshError: any) {
-      
+    } catch (refreshError) {
       refreshQueue.process(null);
-      
+
       if (isNetworkError(refreshError)) {
-        // Refresh itself couldn't reach the server — not proof the session
-        // is dead. Leave the token alone.
         reportIfServerUnreachable(refreshError);
-      } else if(refreshError.response?.status===401 || refreshError.response?.status === 403){
+      } else if (getErrorStatus(refreshError) === 401 || getErrorStatus(refreshError) === 403) {
         const { logout } = useAuthStore.getState();
         logout();
-      }else {
-       reportIfServerUnreachable(refreshError);
-       return Promise.reject(refreshError);
+      } else {
+        reportIfServerUnreachable(refreshError);
+        return Promise.reject(refreshError);
       }
 
       return Promise.reject(refreshError);

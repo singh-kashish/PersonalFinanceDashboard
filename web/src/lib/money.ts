@@ -30,14 +30,22 @@ export function formatMoney(
     }).format(0);
   }
 
-  // Intl.NumberFormat accepts decimal strings directly in modern engines.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const num = Number(amount);
+  if (!Number.isFinite(num)) {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(0);
+  }
+
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(amount as any);
+  }).format(num);
 }
 
 /**
