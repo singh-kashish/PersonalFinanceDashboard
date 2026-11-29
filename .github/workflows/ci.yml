@@ -93,17 +93,14 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Install dependencies
         run: npm ci
-      # TODO(P8): the web app has 5 TypeScript and 17 ESLint errors (docs/INSPECTION.md).
-      # These steps are non-blocking until issue P8 is merged; then remove continue-on-error.
-      - name: Typecheck (non-blocking until P8)
+      - name: Typecheck
         run: npm run typecheck
-        continue-on-error: true
-      - name: Lint (non-blocking until P8)
+      - name: Lint
         run: npm run lint
-        continue-on-error: true
-      - name: Build (non-blocking until P8)
+      - name: Test
+        run: npm run test -- --coverage
+      - name: Build
         run: npm run build
-        continue-on-error: true
 
   security:
     name: security
