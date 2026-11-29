@@ -1,5 +1,5 @@
 import { formatMoney, toChartNumber } from './money';
-import { vi, describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 
 describe('formatMoney', () => {
   it('formats positive amount with INR currency', () => {
