@@ -20,6 +20,24 @@ const getInitialState = (): AuthState => {
   };
 };
 
+interface AxiosErrorLike {
+  response?: {
+    status: number;
+  };
+  code?: string;
+}
+
+const isAxiosError = (err: unknown): err is AxiosErrorLike => {
+  return typeof err === 'object' && err !== null && 'response' in err;
+};
+
+const getErrorStatus = (err: unknown): number | undefined => {
+  if (isAxiosError(err)) {
+    return err.response?.status;
+  }
+  return undefined;
+};
+
 export const useAuthStore = create<AuthStore>((set, get) => ({
   ...getInitialState(),
 
@@ -57,7 +75,6 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   bootstrapAuthFlow: async () => {
     const existingToken = get().accessToken;
 
-    // 1. No token at all → definitively logged out. Nothing to verify.
     if (!existingToken) {
       set(() => ({
         user: null,
@@ -78,9 +95,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       }));
     };
 
-    // Server never confirmed OR denied anything — leave token/user untouched,
-    // just stop showing the boot spinner so the UI (ErrorLayout) can react.
-    const staleNetwork = (err: any) => {
+    const staleNetwork = (err: unknown) => {
       reportIfServerUnreachable(err);
       set((state) => ({ ...state, isBootstrapping: false }));
     };
@@ -90,17 +105,16 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
       try {
         refreshRes = await refreshAccessToken();
-      } catch (err: any) {
+      } catch (err) {
         if (isNetworkError(err)) {
           staleNetwork(err);
           return;
         }
-        const status = err.response?.status;
+        const status = getErrorStatus(err);
         if (status === 401 || status === 403) {
-          hardLogout();   // server explicitly rejected the refresh token
+          hardLogout();
           return;
         }
-        // 500/502/503/429/etc — the server failed to process this, it didn't reject you
         staleNetwork(err);
         return;
       }
@@ -121,18 +135,15 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
           isAuthenticated: true,
           isBootstrapping: false,
         }));
-      } catch (err: any) {
+      } catch (err) {
         if (isNetworkError(err)) {
           staleNetwork(err);
           return;
         }
-        // Brand-new access token got rejected immediately — treat as a real
-        // auth failure rather than looping.
         hardLogout();
       }
     };
 
-    // 2. Verify the existing access token against /auth/me.
     try {
       const meRes = await fetchMe(existingToken);
       set(() => ({
@@ -141,23 +152,18 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         isBootstrapping: false,
       }));
       return;
-    } catch (err: any) {
+    } catch (err) {
       if (isNetworkError(err)) {
-        // Offline, DNS failure, server down, CORS — server said nothing.
-        // Never log the user out for this.
         staleNetwork(err);
         return;
       }
 
-      const status = err?.response?.status;
+      const status = getErrorStatus(err);
       if (status === 401) {
-        // Server explicitly rejected the access token — try to refresh.
         await tryRefreshAndRehydrate();
         return;
       }
 
-      // Any other real response (500, etc.) is a server problem, not proof
-      // the session is invalid. Don't log out over it.
       staleNetwork(err);
     }
   },
