@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Runs the static PR gate before a branch leaves your machine.
+[ "${SKIP_HOOKS:-}" = 1 ] && exit 0
+cd "$(git rev-parse --show-toplevel)" || exit 1
+branch=$(git rev-parse --abbrev-ref HEAD)
+case "$branch" in main|HEAD) exit 0 ;; esac
+git fetch origin --quiet 2>/dev/null
+bash scripts/pr-gate.sh --static || { echo; echo "pre-push: fix the failures above (report: /tmp/pr-gate.txt) or push with SKIP_HOOKS=1 if you know why"; exit 1; }

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Fast safety net: typecheck, lint and unit tests of the packages you are committing to.
+[ "${SKIP_HOOKS:-}" = 1 ] && exit 0
+cd "$(git rev-parse --show-toplevel)" || exit 1
+STAGED=$(git diff --cached --name-only)
+run() { # package, label
+  echo "pre-commit: $2 typecheck, lint, unit tests"
+  npm --prefix "$1" run typecheck --if-present >/tmp/pre-commit-tc.txt 2>&1 || { tail -15 /tmp/pre-commit-tc.txt; echo "pre-commit: typecheck failed"; exit 1; }
+  npm --prefix "$1" run lint --if-present >/tmp/pre-commit-lint.txt 2>&1 || { tail -20 /tmp/pre-commit-lint.txt; echo "pre-commit: lint errors"; exit 1; }
+}
+if echo "$STAGED" | grep -q '^server/'; then
+  run server server
+  npm --prefix server run test:unit --if-present -- --silent >/tmp/pre-commit-unit.txt 2>&1 || { grep -E '●|✕|Tests:' /tmp/pre-commit-unit.txt | head -15; echo "pre-commit: unit tests failed"; exit 1; }
+fi
+if echo "$STAGED" | grep -q '^web/'; then
+  echo "pre-commit: web typecheck"
+  npm --prefix web run typecheck --if-present >/tmp/pre-commit-tc.txt 2>&1 || { tail -15 /tmp/pre-commit-tc.txt; echo "pre-commit: web typecheck failed"; exit 1; }
+  if ! grep -q 'non-blocking until P8' .github/workflows/ci.yml 2>/dev/null; then
+    npm --prefix web run lint --if-present >/tmp/pre-commit-lint.txt 2>&1 || { tail -20 /tmp/pre-commit-lint.txt; echo "pre-commit: web lint errors"; exit 1; }
+    npm --prefix web run test --if-present -- --run >/tmp/pre-commit-wt.txt 2>&1 || { tail -20 /tmp/pre-commit-wt.txt; echo "pre-commit: web tests failed"; exit 1; }
+  fi
+fi
+exit 0
