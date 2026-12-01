@@ -415,3 +415,15 @@ Tools by situation:
   failed smoke test means rollback.
 - Never deploy from a laptop. Do not change hosting, secrets or environment settings
   without a decision brief (section 12) and my approval.
+
+## 16. Automation and the PR gate
+
+- Run `scripts/setup-dev.sh` once per clone. It enables the git hooks in `.githooks`: `commit-msg` (message
+  format and length), `pre-commit` (typecheck, lint and unit tests of the package you touch) and `pre-push`
+  (the static PR gate).
+- `scripts/pr-gate.sh` is the reviewer in a script. Run it (full mode) before opening a PR and fix every FAIL
+  until it prints `RESULT: PASS`. CI runs the static part as the required check `pr-gate`, using the version of
+  the script on the base branch.
+- `docs/agents/standing-rules.md` applies to every task. Owner-only labels are never yours to add.
+- The gate, the hooks, `.github/protected-paths.txt`, the workflows and these rules are protected paths: change
+  them only when the spec says so.
