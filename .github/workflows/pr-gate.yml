@@ -1,0 +1,36 @@
+name: PR gate
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pr-gate:
+    name: pr-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run the static PR gate
+        env:
+          # passed through env (never interpolated into the script) so titles cannot inject commands
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE_REF: origin/${{ github.base_ref }}
+          LABEL_AWARE: "1"
+        run: |
+          # run the gate as it exists on the base branch, so a PR cannot weaken its own gate;
+          # the very first PR that introduces the gate falls back to its own copy
+          git show "origin/${{ github.base_ref }}:scripts/pr-gate.sh" > /tmp/pr-gate.sh 2>/dev/null || cp scripts/pr-gate.sh /tmp/pr-gate.sh
+          bash /tmp/pr-gate.sh --static
+      - name: Summary
+        if: always()
+        run: |
+          { echo '### PR gate'; echo '```'; cat /tmp/pr-gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

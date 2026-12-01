@@ -1,0 +1,14 @@
+# Paths that need the owner label 'allow-protected' on the PR (regular expressions, one per line).
+# They protect safety nets: security limits, test guards, CI, hooks, and the rules agents follow.
+^server/src/middlewares/rateLimit\.middleware\.ts$
+^server/src/middlewares/auth\.middleware\.ts$
+^server/src/config/env\.ts$
+^server/src/utils/CookieOptions\.ts$
+^server/src/tests/setup/
+^docker-compose\.yml$
+^\.github/workflows/
+^\.github/protected-paths\.txt$
+^\.githooks/
+^scripts/(pr-gate|commit-check|agent-task|setup-dev)\.sh$
+^AGENTS\.md$
+^docs/agents/
