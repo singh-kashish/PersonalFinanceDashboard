@@ -68,3 +68,6 @@ Check real state any time: `gh issue list --state all --limit 30` and `gh pr lis
    from `docs/prompts/`.
 3. After the agent finishes: `scripts/pr-audit.sh` then review `/tmp/pr-audit.txt`.
 4. Merge with `gh pr merge <PR> --rebase`; `git switch main && git pull --ff-only`.
+
+## Operating manual
+Start with docs/WORKFLOW.md: the loop, the gate and the owner labels.
