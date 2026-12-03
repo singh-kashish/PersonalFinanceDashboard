@@ -24,6 +24,8 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           BASE_REF: origin/${{ github.base_ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REF: ${{ github.head_ref }}
           LABEL_AWARE: "1"
         run: |
           # run the gate as it exists on the base branch, so a PR cannot weaken its own gate;
