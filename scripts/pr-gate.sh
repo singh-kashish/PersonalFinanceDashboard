@@ -9,6 +9,8 @@ set -u
 MODE=full
 for arg in "$@"; do case "$arg" in --static) MODE=static ;; esac; done
 BASE="${BASE_REF:-origin/main}"
+# In CI the checkout is a synthetic merge commit; PR_HEAD_SHA points at the real tip of the PR branch.
+TIP="${PR_HEAD_SHA:-HEAD}"
 cd "$(git rev-parse --show-toplevel)" || exit 2
 REPORT=/tmp/pr-gate.txt; FIX=/tmp/pr-gate-fix.txt; : > "$REPORT"; : > "$FIX"
 FAILS=0; WARNS=0
@@ -39,10 +41,10 @@ needs_label() { # label, message
   elif [ "$LABEL_AWARE" = 1 ]; then fail "$2 -> needs the owner label '$1' on the PR"
   else warn "$2 -> will need the owner label '$1' on the PR"; fi
 }
-changed_files() { git diff --name-only "$BASE"...HEAD; }
-added_lines()   { git diff -U0 "$BASE"...HEAD -- "$@" | grep -E '^\+' | grep -vE '^\+\+\+ ' || true; }
+changed_files() { git diff --name-only "$BASE"..."$TIP"; }
+added_lines()   { git diff -U0 "$BASE"..."$TIP" -- "$@" | grep -E '^\+' | grep -vE '^\+\+\+ ' || true; }
 
-BRANCH=$(git rev-parse --abbrev-ref HEAD)
+BRANCH="${PR_HEAD_REF:-$(git rev-parse --abbrev-ref HEAD)}"
 [ -n "$TITLE" ] || TITLE=""
 TYPE=$(echo "$TITLE" | sed -n 's/^\([a-z]*\)[(!:].*/\1/p')
 [ -n "$TYPE" ] || TYPE=$(echo "$BRANCH" | sed -n 's#^\([a-z]*\)/.*#\1#p')
@@ -52,7 +54,7 @@ say "PR gate ($MODE) on branch '$BRANCH' against $BASE; type='${TYPE:-unknown}';
 say ""
 
 if ! git rev-parse --verify -q "$BASE" >/dev/null; then say "FAIL  base ref $BASE not found (run: git fetch origin)"; exit 2; fi
-NCOMMITS=$(git rev-list --count "$BASE"..HEAD)
+NCOMMITS=$(git rev-list --count --no-merges "$BASE".."$TIP")
 if [ "$NCOMMITS" = 0 ]; then say "FAIL  no commits ahead of $BASE"; exit 1; fi
 
 # ---------- title, branch, issue link ----------
@@ -72,7 +74,7 @@ else warn "branch name should be <type>/<issue>-<slug> (got '$BRANCH')"; fi
 
 # ---------- commits ----------
 BAD=""
-git rev-list --reverse "$BASE"..HEAD > /tmp/pr-gate-shas.txt
+git rev-list --reverse --no-merges "$BASE".."$TIP" > /tmp/pr-gate-shas.txt
 while read -r sha; do
   header=$(git log -1 --format=%s "$sha")
   short=$(git rev-parse --short "$sha")
@@ -87,11 +89,14 @@ $short has a body line longer than 100 characters"; fi
 done < /tmp/pr-gate-shas.txt
 if [ -z "$BAD" ]; then pass "all $NCOMMITS commit messages are Conventional (header <= 72, body lines <= 100)"
 else fail "commit message problems"; detail "$(echo "$BAD" | sed '/^$/d')" 12; fi
+MERGES=$(git rev-list --merges --count "$BASE".."$TIP")
+if [ "$MERGES" -gt 0 ]; then fail "the branch contains $MERGES merge commit(s): rebase onto $BASE instead of merging it in"
+else pass "no merge commits in the branch"; fi
 [ "$NCOMMITS" -le 12 ] && pass "commit count is $NCOMMITS" || warn "$NCOMMITS commits: consider splitting the issue"
 
 # ---------- diff-based rules ----------
 FILES=$(changed_files)
-TESTS_ADDED=$(git diff -U0 "$BASE"...HEAD -- '*.test.ts' '*.test.tsx' | grep -cE '^\+[[:space:]]*(it|test)(\.each)?[(`]' || true)
+TESTS_ADDED=$(git diff -U0 "$BASE"..."$TIP" -- '*.test.ts' '*.test.tsx' | grep -cE '^\+[[:space:]]*(it|test)(\.each)?[(`]' || true)
 case "$TYPE" in
   feat|fix|refactor|perf)
     if [ "$TESTS_ADDED" -gt 0 ]; then pass "tests added: $TESTS_ADDED new test cases"
@@ -142,7 +147,7 @@ MIGR=$(echo "$FILES" | grep -E '^server/prisma/migrations/' || true)
 if [ -z "$MIGR" ]; then pass "no database migrations"
 else needs_label migration-reviewed "database migration(s) changed: review the SQL and rollback story"; fi
 
-SIZE=$(git diff --numstat "$BASE"...HEAD -- . ':(exclude)**/package-lock.json' ':(exclude)**/*.test.ts' ':(exclude)**/*.test.tsx' ':(exclude)server/src/tests' ':(exclude)docs' | awk '{ s += $1 + $2 } END { print s + 0 }')
+SIZE=$(git diff --numstat "$BASE"..."$TIP" -- . ':(exclude)**/package-lock.json' ':(exclude)**/*.test.ts' ':(exclude)**/*.test.tsx' ':(exclude)server/src/tests' ':(exclude)docs' | awk '{ s += $1 + $2 } END { print s + 0 }')
 [ "$SIZE" -le 800 ] && pass "diff size (excluding tests, docs, lockfiles): $SIZE lines" || warn "large diff ($SIZE lines excluding tests, docs, lockfiles): consider splitting"
 
 # ---------- full mode: every commit green, working tree, CI ----------
