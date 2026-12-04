@@ -6,5 +6,5 @@ import { getMonthlyAnalytics } from "../api/analytics.api";
 export const useMonthlyAnalytics = (query: AnalyticsQueryInput = {}) =>
   useQuery<MonthlyAnalyticsResponse>({
     queryKey: analyticsKeys.monthly(query),
-    queryFn: () => getMonthlyAnalytics(query),
+    queryFn: ({ signal }) => getMonthlyAnalytics(query, signal),
   });

@@ -6,5 +6,5 @@ import { getCategoryTrends } from "../api/analytics.api";
 export const useCategoryTrends = (query: CategoryTrendsQueryInput = {}) =>
   useQuery<CategoryTrendsResponse>({
     queryKey: analyticsKeys.categoryTrends(query),
-    queryFn: () => getCategoryTrends(query),
+    queryFn: ({ signal }) => getCategoryTrends(query, signal),
 });

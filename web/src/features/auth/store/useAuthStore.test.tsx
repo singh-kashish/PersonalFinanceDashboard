@@ -188,4 +188,37 @@ describe('useAuthStore bootstrapAuthFlow', () => {
     expect(result.current.isBootstrapping).toBe(false);
     expect(clearAccess).not.toHaveBeenCalled();
   });
+
+  it('deduplicates concurrent bootstrapAuthFlow calls (StrictMode double-mount)', async () => {
+    const mockUser = { id: 1, email: 'test@test.com', name: 'Test User' };
+    let resolveRefresh!: (val: unknown) => void;
+    const refreshPromise = new Promise((resolve) => {
+      resolveRefresh = resolve;
+    });
+
+    (refreshAccessToken as ReturnType<typeof vi.fn>).mockReturnValue(refreshPromise);
+    (fetchMe as ReturnType<typeof vi.fn>).mockResolvedValue(mockSuccessResponse(mockUser));
+
+    const p1 = useAuthStore.getState().bootstrapAuthFlow();
+    const p2 = useAuthStore.getState().bootstrapAuthFlow();
+
+    resolveRefresh(mockSuccessResponse({ accessToken: 'strict-token' }));
+    await Promise.all([p1, p2]);
+
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(useAuthStore.getState().isBootstrapping).toBe(false);
+  });
+
+  it('sets isBootstrapping false when fetchMe fails with a network error after refresh', async () => {
+    (refreshAccessToken as ReturnType<typeof vi.fn>).mockResolvedValue(
+      mockSuccessResponse({ accessToken: 'new-token' }),
+    );
+    (fetchMe as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Network error'));
+    (isNetworkError as ReturnType<typeof vi.fn>).mockReturnValue(true);
+
+    await useAuthStore.getState().bootstrapAuthFlow();
+
+    expect(useAuthStore.getState().isBootstrapping).toBe(false);
+  });
 });
