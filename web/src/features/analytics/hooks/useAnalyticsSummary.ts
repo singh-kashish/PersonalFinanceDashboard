@@ -6,5 +6,5 @@ import { analyticsKeys } from "./analytics.hooks";
 export const useAnalyticsSummary = (query: AnalyticsQueryInput = {}) =>
   useQuery<AnalyticsSummary>({
     queryKey: analyticsKeys.summary(query),
-    queryFn: () => getAnalyticsSummary(query),
+    queryFn: ({ signal }) => getAnalyticsSummary(query, signal),
 });

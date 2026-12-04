@@ -56,4 +56,34 @@ describe('refreshQueue', () => {
       expect(cb).toHaveBeenCalledWith('shared-token');
     });
   });
+
+  it('clears the queue and continues notifying remaining callbacks if one throws', () => {
+    const throwingCb = vi.fn(() => {
+      throw new Error('boom');
+    });
+    const healthyCb = vi.fn();
+
+    refreshQueue.push(throwingCb);
+    refreshQueue.push(healthyCb);
+
+    expect(() => refreshQueue.process('token-1')).not.toThrow();
+    expect(healthyCb).toHaveBeenCalledWith('token-1');
+
+    // Subsequent process must not re-invoke any callback (no leaked refs)
+    refreshQueue.process('token-2');
+    expect(throwingCb).toHaveBeenCalledTimes(1);
+    expect(healthyCb).toHaveBeenCalledTimes(1);
+  });
+
+  it('caps pending requests so the module-level queue cannot grow unbounded', () => {
+    const overflowCb = vi.fn();
+
+    for (let i = 0; i < 100; i += 1) {
+      refreshQueue.push(vi.fn());
+    }
+    refreshQueue.push(overflowCb);
+
+    expect(overflowCb).toHaveBeenCalledWith(null);
+    refreshQueue.clear();
+  });
 });
