@@ -4,6 +4,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 describe('refreshQueue', () => {
   beforeEach(() => {
     refreshQueue.setRefreshing(false);
+    // Note: pendingRequests is not exposed, tests rely on process() clearing the queue
   });
 
   it('starts with isRefreshing false', () => {
@@ -34,7 +35,7 @@ describe('refreshQueue', () => {
     const cb = vi.fn();
     refreshQueue.push(cb);
     refreshQueue.process('token');
-    refreshQueue.process('token2'); // Second process should not call cb again
+    refreshQueue.process('token2');
     expect(cb).toHaveBeenCalledTimes(1);
   });
 
