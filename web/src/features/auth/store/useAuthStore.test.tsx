@@ -46,8 +46,10 @@ describe('useAuthStore bootstrapAuthFlow', () => {
     });
   });
 
-  it('sets logged out state when no token exists', async () => {
+  it('sets logged out state when no token exists and refresh fails', async () => {
     (getAccessToken as ReturnType<typeof vi.fn>).mockReturnValue(null);
+    (refreshAccessToken as ReturnType<typeof vi.fn>).mockRejectedValue(createAxiosError(401));
+    (isNetworkError as ReturnType<typeof vi.fn>).mockReturnValue(false);
 
     const { result } = renderHook(() => useAuthStore());
     
@@ -59,6 +61,28 @@ describe('useAuthStore bootstrapAuthFlow', () => {
     expect(result.current.isBootstrapping).toBe(false);
     expect(result.current.user).toBeNull();
     expect(result.current.accessToken).toBeNull();
+  });
+
+  it('hydrates user when refresh succeeds with no existing token', async () => {
+    const mockUser = { id: 1, email: 'test@test.com', name: 'Test User' };
+    const newToken = 'refreshed-token';
+
+    (getAccessToken as ReturnType<typeof vi.fn>).mockReturnValue(null);
+    (refreshAccessToken as ReturnType<typeof vi.fn>).mockResolvedValue(mockSuccessResponse({ accessToken: newToken }));
+    (fetchMe as ReturnType<typeof vi.fn>).mockResolvedValue(mockSuccessResponse(mockUser));
+    (isNetworkError as ReturnType<typeof vi.fn>).mockReturnValue(false);
+
+    const { result } = renderHook(() => useAuthStore());
+
+    await act(async () => {
+      await result.current.bootstrapAuthFlow();
+    });
+
+    expect(result.current.isAuthenticated).toBe(true);
+    expect(result.current.user).toEqual(mockUser);
+    expect(result.current.accessToken).toBe(newToken);
+    expect(result.current.isBootstrapping).toBe(false);
+    expect(setAccessToken).toHaveBeenCalledWith(newToken);
   });
 
   it('hydrates user when token is valid', async () => {
