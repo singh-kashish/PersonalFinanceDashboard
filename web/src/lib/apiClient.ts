@@ -16,7 +16,7 @@ interface RetriableRequestConfig extends AxiosRequestConfig {
 }
 
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL,
+  baseURL: import.meta.env.VITE_API_URL ?? '/',
   withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 });
@@ -54,7 +54,7 @@ apiClient.interceptors.response.use(
     return response;
   },
   async (error: AxiosError) => {
-    const originalRequest: RetriableRequestConfig = error.config as RetriableRequestConfig;
+    const originalRequest = error.config as RetriableRequestConfig | undefined;
 
     if (isNetworkError(error)) {
       reportIfServerUnreachable(error);
@@ -65,7 +65,7 @@ apiClient.interceptors.response.use(
     const url = originalRequest?.url ?? '';
     const isRefreshCall = url.includes('/auth/refresh');
 
-    if (status !== 401 || originalRequest._retry || isRefreshCall) {
+    if (!originalRequest || status !== 401 || originalRequest._retry || isRefreshCall) {
       return Promise.reject(error);
     }
 
@@ -91,6 +91,7 @@ apiClient.interceptors.response.use(
       const refreshRes: RefreshResponseApi = await refreshAccessToken();
       const newAccessToken = refreshRes.data.accessToken;
 
+      useAuthStore.getState().setZustandAccessToken(newAccessToken);
       refreshQueue.process(newAccessToken);
 
       originalRequest.headers = originalRequest.headers ?? {};

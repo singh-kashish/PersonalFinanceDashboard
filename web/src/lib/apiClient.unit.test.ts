@@ -1,11 +1,11 @@
-import { refreshQueue } from '@/utils/refreshQueue';
+import { refreshQueue as mockRefreshQueue } from '@/utils/refreshQueue';
 import { refreshAccessToken } from '@/features/auth/api/auth.api';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
 import { isNetworkError } from '@/utils/networkStatus';
 import { createAxiosError } from '@/test/axiosError';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-// Mock the entire refreshQueue module
+// Mock the entire refreshQueue module for unit tests
 vi.mock('@/utils/refreshQueue', () => {
   let isRefreshing = false;
   let pendingCallbacks: Array<(token: string | null) => void> = [];
@@ -44,31 +44,31 @@ vi.mock('@/features/auth/AuthHelpers', () => ({
   getAccessToken: vi.fn(),
 }));
 
-describe('refreshQueue and auth integration', () => {
+describe('refreshQueue and auth integration (unit)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Reset the mocked refreshQueue state
-    refreshQueue.setRefreshing(false);
+    mockRefreshQueue.setRefreshing(false);
   });
 
   it('queues callbacks when refreshing', () => {
-    refreshQueue.setRefreshing(true);
+    mockRefreshQueue.setRefreshing(true);
     const cb1 = vi.fn();
     const cb2 = vi.fn();
     
-    refreshQueue.push(cb1);
-    refreshQueue.push(cb2);
+    mockRefreshQueue.push(cb1);
+    mockRefreshQueue.push(cb2);
     
-    expect(refreshQueue.push).toHaveBeenCalledTimes(2);
+    expect(mockRefreshQueue.push).toHaveBeenCalledTimes(2);
   });
 
   it('processes all queued callbacks with token', () => {
     const cb1 = vi.fn();
     const cb2 = vi.fn();
     
-    refreshQueue.push(cb1);
-    refreshQueue.push(cb2);
-    refreshQueue.process('new-token');
+    mockRefreshQueue.push(cb1);
+    mockRefreshQueue.push(cb2);
+    mockRefreshQueue.process('new-token');
     
     expect(cb1).toHaveBeenCalledWith('new-token');
     expect(cb2).toHaveBeenCalledWith('new-token');
@@ -76,17 +76,17 @@ describe('refreshQueue and auth integration', () => {
 
   it('clears queue after process', () => {
     const cb = vi.fn();
-    refreshQueue.push(cb);
-    refreshQueue.process('token');
-    refreshQueue.process('token2');
+    mockRefreshQueue.push(cb);
+    mockRefreshQueue.process('token');
+    mockRefreshQueue.process('token2');
     expect(cb).toHaveBeenCalledTimes(1);
   });
 
   it('handles multiple concurrent requests', () => {
     const callbacks = Array.from({ length: 10 }, () => vi.fn());
-    callbacks.forEach(cb => refreshQueue.push(cb));
+    callbacks.forEach(cb => mockRefreshQueue.push(cb));
     
-    refreshQueue.process('shared-token');
+    mockRefreshQueue.process('shared-token');
     
     callbacks.forEach(cb => {
       expect(cb).toHaveBeenCalledWith('shared-token');
