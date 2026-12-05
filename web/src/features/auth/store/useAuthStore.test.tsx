@@ -3,7 +3,7 @@ import { useAuthStore } from './useAuthStore';
 import { getAccessToken, setAccessToken, clearAccess } from '../AuthHelpers';
 import { fetchMe, refreshAccessToken } from '../api/auth.api';
 import { isNetworkError } from '@/utils/networkStatus';
-import { AxiosError } from 'axios';
+import { createAxiosError } from '@/test/axiosError';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 // Mock dependencies
@@ -24,13 +24,7 @@ vi.mock('@/utils/networkStatus', () => ({
   clearServerUnreachable: vi.fn(),
 }));
 
-const mockSuccessResponse = (data: any) => ({ success: true, data });
-
-const createAxiosError = (status: number): AxiosError => {
-  const error = new AxiosError('Request failed', String(status));
-  error.response = { status, data: {}, headers: {}, config: {} } as any;
-  return error;
-};
+const mockSuccessResponse = (data: unknown) => ({ success: true, data });
 
 describe('useAuthStore bootstrapAuthFlow', () => {
   beforeEach(() => {

@@ -3,10 +3,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 describe('refreshQueue', () => {
   beforeEach(() => {
-    // Reset queue state
     refreshQueue.setRefreshing(false);
-    // Access private property for testing
-    (refreshQueue as any).pendingRequests = [];
   });
 
   it('starts with isRefreshing false', () => {
