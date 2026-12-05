@@ -1,13 +1,16 @@
 // src/features/auth/AuthHelpers.ts
-export const getAccessToken = (): string | null =>
-  typeof window === 'undefined' ? null : localStorage.getItem('accessToken');
+// Access token is now stored in memory (Zustand store) only.
+// This module provides get/set/clear for the in-memory store.
+// The store is the single source of truth for the access token.
+
+let accessToken: string | null = null;
+
+export const getAccessToken = (): string | null => accessToken;
 
 export const setAccessToken = (token: string): void => {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem('accessToken', token);
+  accessToken = token;
 };
 
 export const clearAccess = (): void => {
-  if (typeof window === 'undefined') return;
-  localStorage.removeItem('accessToken');
-}
+  accessToken = null;
+};
