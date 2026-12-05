@@ -7,7 +7,7 @@ import type {
   SignupLoginResponseApi,
 } from '../auth.types';
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env.VITE_API_URL ?? '/';
 
 // Using raw axios here for bootstrap, but returning .data consistently
 export const refreshAccessToken = async (): Promise<RefreshResponseApi> => {

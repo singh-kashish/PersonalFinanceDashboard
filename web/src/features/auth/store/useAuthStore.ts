@@ -52,6 +52,11 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   },
 
   setZustandAccessToken: (token: string | null) => {
+    if (token) {
+      setAccessToken(token);
+    } else {
+      clearAccess();
+    }
     set(() => ({
       accessToken: token,
       isAuthenticated: !!token,
