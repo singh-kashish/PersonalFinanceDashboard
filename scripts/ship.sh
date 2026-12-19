@@ -13,8 +13,19 @@ for l in $(echo "$OWNER_LABELS" | tr ',' ' '); do
   case " allow-protected deps-approved migration-reviewed no-tests-needed " in *" $l "*) ;; *) echo "not an owner label: $l"; exit 2 ;; esac
 done
 
+# find the issue's branch: linked branch, else the current branch, else any branch named */<N>-*, else the open PR that closes it
 BRANCH=$(gh issue develop -l "$N" 2>/dev/null | awk 'NR==1 {print $1}')
-[ -n "$BRANCH" ] || { echo "no branch is linked to issue #$N"; exit 2; }
+if [ -z "$BRANCH" ]; then
+  CUR=$(git rev-parse --abbrev-ref HEAD)
+  case "$CUR" in */"$N"-*) BRANCH="$CUR" ;; esac
+fi
+if [ -z "$BRANCH" ]; then
+  BRANCH=$(git for-each-ref --format='%(refname:short)' "refs/heads/*/$N-*" "refs/remotes/origin/*/$N-*" 2>/dev/null | sed 's#^origin/##' | head -1)
+fi
+if [ -z "$BRANCH" ]; then
+  BRANCH=$(gh pr list --state open --json headRefName,closingIssuesReferences --jq ".[] | select(any(.closingIssuesReferences[]?; .number == $N)) | .headRefName" 2>/dev/null | head -1)
+fi
+[ -n "$BRANCH" ] || { echo "cannot find a branch for issue #$N (expected a branch named <type>/$N-<slug>)"; exit 2; }
 if [ "$(git rev-parse --abbrev-ref HEAD)" != "$BRANCH" ]; then
   git switch -q "$BRANCH" 2>/dev/null || { echo "cannot switch to $BRANCH (uncommitted changes?)"; exit 2; }
 fi
