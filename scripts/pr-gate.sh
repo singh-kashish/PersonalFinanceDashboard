@@ -150,6 +150,11 @@ else needs_label migration-reviewed "database migration(s) changed: review the S
 SIZE=$(git diff --numstat "$BASE"..."$TIP" -- . ':(exclude)**/package-lock.json' ':(exclude)**/*.test.ts' ':(exclude)**/*.test.tsx' ':(exclude)server/src/tests' ':(exclude)docs' | awk '{ s += $1 + $2 } END { print s + 0 }')
 [ "$SIZE" -le 800 ] && pass "diff size (excluding tests, docs, lockfiles): $SIZE lines" || warn "large diff ($SIZE lines excluding tests, docs, lockfiles): consider splitting"
 
+if [ -x scripts/sync-agents.sh ]; then
+  if bash scripts/sync-agents.sh --check >/tmp/pr-gate-sync.txt 2>&1; then pass "Claude, Kilo and Antigravity agent files are in sync with docs/agents"
+  else fail "agent files are out of sync with docs/agents: run scripts/sync-agents.sh and commit"; detail "$(grep 'out of sync' /tmp/pr-gate-sync.txt)" 6; fi
+fi
+
 # ---------- full mode: every commit green, working tree, CI ----------
 if [ "$MODE" = full ]; then
   say ""

@@ -3,6 +3,12 @@
 [ "${SKIP_HOOKS:-}" = 1 ] && exit 0
 cd "$(git rev-parse --show-toplevel)" || exit 1
 STAGED=$(git diff --cached --name-only)
+# agent definitions: the source is docs/agents/{roles,skills}; the Claude, Kilo and Antigravity copies are generated
+if echo "$STAGED" | grep -qE '^docs/agents/(roles|skills)/'; then
+  bash scripts/sync-agents.sh >/dev/null && git add .claude .kilo/agents .kilo/commands .agents 2>/dev/null
+elif echo "$STAGED" | grep -qE '^(\.claude/(agents|skills)/|\.kilo/(agents|commands)/|\.agents/(agents|skills)/)'; then
+  bash scripts/sync-agents.sh --check >/dev/null 2>&1 || { echo "pre-commit: a generated agent file was edited by hand. Edit docs/agents/roles or skills, then run scripts/sync-agents.sh"; exit 1; }
+fi
 run() { # package, label
   echo "pre-commit: $2 typecheck, lint, unit tests"
   npm --prefix "$1" run typecheck --if-present >/tmp/pre-commit-tc.txt 2>&1 || { tail -15 /tmp/pre-commit-tc.txt; echo "pre-commit: typecheck failed"; exit 1; }
