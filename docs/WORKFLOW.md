@@ -37,3 +37,15 @@ Say to the agent: "run OPS recipe <name>" (see docs/OPS.md). Only if that fails 
 ## One-time setup per clone
 
 `scripts/setup-dev.sh`, then `docker compose up -d`. `SKIP_HOOKS=1` bypasses the hooks once; CI still enforces everything.
+
+## The per-issue agent flow (six steps, one workflow)
+
+Run it inside the agent as `/issue <N> [mode]` (Kilo: `/issue-kilo`, Antigravity: `/issue-agy`):
+1. plan (the orchestrator turns the spec into criteria and tasks), 2. build (workers, in parallel only on separate files),
+3. verify (a separate verifier, end to end), 4. judge (rubric in `docs/agents/rubric.md`), 5. you review a plain-words
+report and approve, then the orchestrator commits one atomic commit per task, 6. mistakes become lessons in `LESSONS.md`.
+Then publish with `scripts/ship.sh <N>` as before.
+
+Modes: `light` (3 files or fewer, docs, config), `standard` (default), `full` (security, auth, money, tenancy,
+migrations, CI/CD), `ui` (screens from designs: fit report first, then build). Claude will name the mode with every prompt.
+The agent files for all three tools are generated from `docs/agents/` by `scripts/sync-agents.sh`; never edit the copies.
