@@ -12,3 +12,8 @@
 ^scripts/(pr-gate|commit-check|agent-task|setup-dev)\.sh$
 ^AGENTS\.md$
 ^docs/agents/
+^\.claude/
+^\.kilo/agents/
+^\.kilo/commands/
+^\.agents/
+^scripts/sync-agents\.sh$
