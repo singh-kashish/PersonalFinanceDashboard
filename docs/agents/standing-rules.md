@@ -19,5 +19,7 @@
 10. Add no dependencies unless the spec lists them.
 11. If you are blocked after two attempts, stop and write a BLOCKERS section in the PR description.
 12. Reports are summary lines only: no raw logs, stack traces or full diffs. The final message is at most 8 lines.
-13. Commit and push after each commit. If you are interrupted, the owner resumes with
+13. In an `/issue` run, workers never commit; the orchestrator makes one atomic commit per task after the owner
+    approves, and the owner publishes with `scripts/ship.sh <issue>`. In a plain `scripts/agent-task.sh` session,
+    commit and push after each commit. If you are interrupted, the owner resumes with
     `scripts/agent-task.sh <issue> --resume`.
